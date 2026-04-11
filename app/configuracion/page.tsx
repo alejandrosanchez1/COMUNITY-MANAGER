@@ -56,7 +56,28 @@ export default function ConfiguracionPage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
+
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const status = urlParams.get('meta_status');
+      if (status === 'success') {
+        setTimeout(() => showToast(locale === 'es' ? '¡Meta conectado y token guardado!' : 'Meta connected and token secured!'), 500);
+      } else if (status) {
+        setTimeout(() => showToast(`Error Meta: ${status}`), 500);
+      }
+    }
   }, []);
+
+  const handleMetaLogin = () => {
+    const appId = process.env.NEXT_PUBLIC_META_APP_ID;
+    const redirectUri = process.env.NEXT_PUBLIC_META_REDIRECT_URI;
+    if (!appId || !redirectUri) {
+      showToast(locale === 'es' ? 'Configura tu NEXT_PUBLIC_META_APP_ID en .env' : 'Configure NEXT_PUBLIC_META_APP_ID in .env');
+      return;
+    }
+    const scope = "instagram_basic,instagram_manage_insights,pages_read_engagement,pages_show_list";
+    window.location.href = `https://www.facebook.com/v19.0/dialog/oauth?client_id=${appId}&redirect_uri=${redirectUri}&scope=${scope}&response_type=code`;
+  };
 
   const handleChange = (field: keyof BusinessConfig, value: string) => {
     setConfig(prev => ({ ...prev, [field]: value }));
@@ -259,6 +280,24 @@ export default function ConfiguracionPage() {
               }).join(', ')}
             </div>
           )}
+        </div>
+
+        {/* Integrations */}
+        <div className="settings-section">
+          <h3>{locale === 'es' ? '🔌 Integraciones' : '🔌 Integrations'}</h3>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: 16 }}>
+            {locale === 'es' 
+              ? 'Conecta tus cuentas directamente con Meta para obtener tus métricas y mejores momentos para publicar al instante sin copiar tokens.'
+              : 'Connect directly with Meta to get real-time metrics and best times to post without copying tokens.'}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
+            <button className="btn btn-primary" onClick={handleMetaLogin} style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#1877F2', borderColor: '#1877F2', color: '#fff' }}>
+              <span>👥</span> {locale === 'es' ? 'Conectar con Meta' : 'Connect with Meta'}
+            </button>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+              {locale === 'es' ? '*Requiere configurar las credenciales OAuth de Meta en Vercel.' : '*Requires configuring Meta OAuth credentials in Vercel.'}
+            </div>
+          </div>
         </div>
       </div>
 

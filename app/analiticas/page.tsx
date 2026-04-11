@@ -23,6 +23,7 @@ interface MetricEntry {
   saves: number;
   profileViews: number;
   linkClicks: number;
+  bestTimeToPost?: string;
 }
 
 const PLATFORMS = [
@@ -66,6 +67,7 @@ export default function AnaliticasPage() {
   const [selectedPlatform, setSelectedPlatform] = useState('instagram');
   const [showAddModal, setShowAddModal] = useState(false);
   const [activeChart, setActiveChart] = useState('followers');
+  const [syncing, setSyncing] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({
     platform: 'instagram',
     date: new Date().toISOString().split('T')[0],
@@ -143,6 +145,49 @@ export default function AnaliticasPage() {
     showToast(locale === 'es' ? 'Registro eliminado' : 'Entry deleted');
   };
 
+  const handleSync = async () => {
+    if (selectedPlatform !== 'instagram' && selectedPlatform !== 'facebook') {
+      showToast(locale === 'es' ? 'Solo Instagram/Facebook soportados' : 'Only Instagram/Facebook supported');
+      return;
+    }
+    setSyncing(true);
+    try {
+      const res = await fetch(`/api/meta-insights?platform=${selectedPlatform}`);
+      const data = await res.json();
+      if (res.ok) {
+        const payload = {
+          platform: selectedPlatform,
+          date: new Date().toISOString().split('T')[0],
+          followers: data.followers || 0,
+          following: data.following || 0,
+          posts: data.posts || 0,
+          reach: data.reach || 0,
+          impressions: data.impressions || 0,
+          engagement: data.engagement || 0,
+          likes: data.likes || 0,
+          comments: data.comments || 0,
+          shares: data.shares || 0,
+          saves: data.saves || 0,
+          profileViews: data.profileViews || 0,
+          linkClicks: data.linkClicks || 0,
+          bestTimeToPost: data.bestTimeToPost || null,
+        };
+        await fetch('/api/metrics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        showToast(locale === 'es' ? 'Métricas de Meta sincronizadas' : 'Meta metrics synced');
+        fetchMetrics();
+      } else {
+        showToast(data.error || 'Error fetching data');
+      }
+    } catch {
+      showToast('API Connection Error');
+    }
+    setSyncing(false);
+  };
+
   const platformInfo = PLATFORMS.find(p => p.id === selectedPlatform);
   const platformColor = platformInfo?.color || '#e4c69a';
 
@@ -162,6 +207,11 @@ export default function AnaliticasPage() {
         <button className="btn btn-primary" onClick={() => setShowAddModal(true)}>
           + {locale === 'es' ? 'Registrar Métricas' : 'Log Metrics'}
         </button>
+        {(selectedPlatform === 'instagram' || selectedPlatform === 'facebook') && (
+          <button className="btn btn-secondary" onClick={handleSync} disabled={syncing} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {syncing ? '⏳' : '🔄'} {locale === 'es' ? 'Sincronizar Meta' : 'Sync Meta'}
+          </button>
+        )}
         <div style={{ flex: 1 }} />
         <div className="tabs" style={{ marginBottom: 0 }}>
           {PLATFORMS.map(p => (
@@ -175,6 +225,20 @@ export default function AnaliticasPage() {
           ))}
         </div>
       </div>
+
+      {latestMetrics?.bestTimeToPost && (
+        <div style={{ padding: '16px 20px', background: 'linear-gradient(90deg, rgba(228, 198, 154, 0.1), rgba(228, 198, 154, 0.05))', borderLeft: '4px solid var(--gold)', borderRadius: 'var(--radius-md)', marginBottom: 24, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ fontSize: '1.5rem' }}>🕒</div>
+          <div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
+              {locale === 'es' ? 'Mejor momento para publicar' : 'Best time to post'}
+            </div>
+            <div style={{ fontSize: '1.2rem', color: 'var(--gold)', fontWeight: 700 }}>
+              {latestMetrics.bestTimeToPost}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Metric Overview Cards */}
       {latestMetrics ? (
